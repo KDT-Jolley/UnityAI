@@ -63,3 +63,6 @@ crashlytics-build.properties
 # TextMesh Pro
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/[Aa]/*
+
+# Hermes agent local folder (may contain credentials)
+.hermes/
