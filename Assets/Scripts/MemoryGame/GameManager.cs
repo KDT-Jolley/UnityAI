@@ -41,17 +41,26 @@ namespace MemoryGame
         public float matchDelay = 1.0f;
         public float mismatchDelay = 1.5f;
 
+        public enum TurnOwner { Player, Npc }
+
         private List<Card> allCards = new List<Card>();
         private List<Card> faceUpCards = new List<Card>();
         private int matchedPairs = 0;
+        private int playerPairs = 0;
+        private int npcPairs = 0;
         private int totalPairs;
         private bool inputLocked = false;
+        private bool gameCompleted = false; // clear判定: fires OnGameComplete exactly once
+        private NpcOpponent npc;
+
+        public TurnOwner CurrentTurn { get; private set; } = TurnOwner.Player;
 
         // Events for UI
         public System.Action<int, int> OnMatch;
         public System.Action<int, int> OnMismatch;
         public System.Action OnGameComplete;
-        public System.Action<Card> OnCardRevealed;
+        public System.Action<Card, TurnOwner> OnCardRevealed;
+        public System.Action<TurnOwner> OnTurnChanged;
 
         // Read-only view of the board (used by NpcOpponent)
         public IReadOnlyList<Card> AllCards { get { return allCards; } }
@@ -68,12 +77,27 @@ namespace MemoryGame
             StopAllCoroutines(); // cancel any pending pair resolution
             EnsureCanvas();
             EnsureEventSystem();
+            EnsureNpc();
             ClearBoard();
             CreateBoard();
             matchedPairs = 0;
+            playerPairs = 0;
+            npcPairs = 0;
             Moves = 0;
             startTime = Time.time;
             inputLocked = false;
+            gameCompleted = false;
+            npc.ResetMemory();
+            CurrentTurn = TurnOwner.Player;
+            OnTurnChanged?.Invoke(CurrentTurn);
+        }
+
+        private void EnsureNpc()
+        {
+            if (npc != null) return;
+            var npcGO = new GameObject("NpcOpponent");
+            npcGO.transform.SetParent(transform, false);
+            npc = npcGO.AddComponent<NpcOpponent>();
         }
 
         private void EnsureCanvas()
@@ -161,39 +185,68 @@ namespace MemoryGame
 
         private void OnCardClicked(Card card)
         {
-            if (inputLocked) return;
+            if (gameCompleted || inputLocked) return;
+            if (CurrentTurn != TurnOwner.Player) return; // NPC's turn: block clicks
             if (card.IsMatched || card.IsFaceUp) return;
             if (faceUpCards.Count >= 2) return;
 
             card.FlipFaceUp();
+            OnCardRevealed?.Invoke(card, CurrentTurn);
             faceUpCards.Add(card);
 
             if (faceUpCards.Count == 2)
             {
                 inputLocked = true;
-                StartCoroutine(ResolvePair());
+                StartCoroutine(ResolvePair(TurnOwner.Player));
             }
         }
 
-        private IEnumerator ResolvePair()
+        private IEnumerator ResolvePair(TurnOwner turn)
         {
             yield return new WaitForSeconds(cardFlipSpeed + 0.5f);
 
+            // Safety guard: never index an empty list (would kill the coroutine
+            // and leave inputLocked stuck at true = frozen game).
+            if (faceUpCards.Count < 2)
+            {
+                inputLocked = false;
+                if (CurrentTurn == TurnOwner.Npc)
+                {
+                    CurrentTurn = TurnOwner.Player;
+                    OnTurnChanged?.Invoke(CurrentTurn);
+                }
+                yield break;
+            }
+
             Card a = faceUpCards[0];
             Card b = faceUpCards[1];
+
+            // Cards may have been destroyed by a restart mid-coroutine.
+            if (a == null || b == null)
+            {
+                faceUpCards.Clear();
+                inputLocked = false;
+                yield break;
+            }
+
             Moves++;
 
-            if (a.SymbolId == b.SymbolId)
+            bool matched = a.SymbolId == b.SymbolId;
+
+            if (matched)
             {
                 a.SetMatched();
                 b.SetMatched();
                 matchedPairs++;
+                if (turn == TurnOwner.Player) playerPairs++; else npcPairs++;
                 OnMatch?.Invoke(a.SymbolId, b.SymbolId);
                 faceUpCards.Clear();
 
                 if (matchedPairs >= totalPairs)
                 {
-                    OnGameComplete?.Invoke();
+                    inputLocked = false;
+                    CompleteGame(); // クリア判定
+                    yield break;
                 }
             }
             else
@@ -205,10 +258,79 @@ namespace MemoryGame
                 faceUpCards.Clear();
             }
 
+            // Matched pair earns another turn; otherwise pass to the other side.
+            if (!matched)
+            {
+                CurrentTurn = (turn == TurnOwner.Player) ? TurnOwner.Npc : TurnOwner.Player;
+                OnTurnChanged?.Invoke(CurrentTurn);
+            }
+
             inputLocked = false;
+
+            if (CurrentTurn == TurnOwner.Npc)
+            {
+                StartCoroutine(NpcTurnRoutine());
+            }
         }
+
+        private IEnumerator NpcTurnRoutine()
+        {
+            inputLocked = true;
+
+            if (npc == null)
+            {
+                EnsureNpc();
+            }
+
+            yield return new WaitForSeconds(npc.thinkDelay);
+
+            Card a, b;
+            if (!npc.TryChoosePair(out a, out b) || a == null || b == null)
+            {
+                // NPC cannot move (board exhausted): hand the turn back so the
+                // game never deadlocks with inputLocked stuck on.
+                faceUpCards.Clear();
+                inputLocked = false;
+                CurrentTurn = TurnOwner.Player;
+                OnTurnChanged?.Invoke(CurrentTurn);
+                yield break;
+            }
+
+            // Register the NPC's picks so ResolvePair sees the same two cards.
+            faceUpCards.Clear();
+            faceUpCards.Add(a);
+            faceUpCards.Add(b);
+
+            a.FlipFaceUp();
+            OnCardRevealed?.Invoke(a, TurnOwner.Npc);
+            yield return new WaitForSeconds(npc.flipPause);
+
+            b.FlipFaceUp();
+            OnCardRevealed?.Invoke(b, TurnOwner.Npc);
+
+            yield return new WaitForSeconds(npc.flipPause);
+
+            // inputLocked stays true until ResolvePair finishes; releasing it
+            // here let the player click mid-NPC-turn and corrupted the state.
+            StartCoroutine(ResolvePair(TurnOwner.Npc));
+        }
+
+        // クリア判定: all pairs matched. Guarded so OnGameComplete fires exactly once.
+        private void CompleteGame()
+        {
+            if (gameCompleted) return;
+            gameCompleted = true;
+            inputLocked = true; // board is finished; no more input
+            StopAllCoroutines(); // cancel any pending NPC turn
+            Debug.Log($"CLEAR: player={playerPairs} npc={npcPairs} moves={Moves} time={Elapsed:F1}s");
+            OnGameComplete?.Invoke();
+        }
+
+        public bool IsGameComplete => gameCompleted;
 
         public int GetMatchedPairs() => matchedPairs;
         public int GetTotalPairs() => totalPairs;
+        public int GetPlayerPairs() => playerPairs;
+        public int GetNpcPairs() => npcPairs;
     }
 }

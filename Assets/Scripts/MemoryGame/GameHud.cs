@@ -9,7 +9,9 @@ namespace MemoryGame
         private GameManager gm;
         private Text scoreText;
         private Text statsText;
+        private Text turnText;
         private GameObject winPanel;
+        private Text winTitleText;
         private Text winStatsText;
 
         private void Awake()
@@ -18,6 +20,7 @@ namespace MemoryGame
             BuildHud();
             gm.OnMatch += OnMatch;
             gm.OnGameComplete += OnGameComplete;
+            gm.OnTurnChanged += OnTurnChanged;
         }
 
         private void Update()
@@ -34,13 +37,18 @@ namespace MemoryGame
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -40),
                 TextAnchor.UpperLeft, new Vector2(500, 56));
 
-            scoreText = MakeText("Score", canvas, $"ペア: 0 / {gm.GetTotalPairs()}", 34,
+            scoreText = MakeText("Score", canvas,
+                $"あなた: 0   NPC: 0   / {gm.GetTotalPairs()}ペア", 34,
                 new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -40),
-                TextAnchor.UpperRight, new Vector2(500, 48));
+                TextAnchor.UpperRight, new Vector2(600, 48));
 
             statsText = MakeText("Stats", canvas, "手数: 0   時間: 0.0秒", 24,
                 new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -92),
                 TextAnchor.UpperRight, new Vector2(500, 34));
+
+            turnText = MakeText("Turn", canvas, "あなたのターン", 30,
+                new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -100),
+                TextAnchor.UpperLeft, new Vector2(500, 42));
 
             MakeButton("RestartButton", canvas, "やり直し",
                 new Vector2(0, 0), new Vector2(40, 40), new Vector2(200, 56), OnRestart);
@@ -61,7 +69,7 @@ namespace MemoryGame
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
 
-            MakeText("WinTitle", panelGO.transform, "クリア!", 96,
+            winTitleText = MakeText("WinTitle", panelGO.transform, "クリア!", 96,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 140),
                 TextAnchor.MiddleCenter, new Vector2(800, 120));
 
@@ -78,12 +86,38 @@ namespace MemoryGame
 
         private void OnMatch(int a, int b)
         {
-            scoreText.text = $"ペア: {gm.GetMatchedPairs()} / {gm.GetTotalPairs()}";
+            scoreText.text =
+                $"あなた: {gm.GetPlayerPairs()}   NPC: {gm.GetNpcPairs()}   / {gm.GetTotalPairs()}ペア";
+        }
+
+        private void OnTurnChanged(GameManager.TurnOwner turn)
+        {
+            if (turnText == null) return;
+            if (turn == GameManager.TurnOwner.Player)
+            {
+                turnText.text = "あなたのターン";
+                turnText.color = new Color(0.75f, 0.9f, 1f);
+            }
+            else
+            {
+                turnText.text = "NPC のターン...";
+                turnText.color = new Color(1f, 0.8f, 0.55f);
+            }
         }
 
         private void OnGameComplete()
         {
-            winStatsText.text = $"手数: {gm.Moves}   時間: {gm.Elapsed:F1}秒";
+            int player = gm.GetPlayerPairs();
+            int npc = gm.GetNpcPairs();
+
+            string result;
+            if (player > npc) result = "あなたの勝ち!";
+            else if (npc > player) result = "NPC の勝ち!";
+            else result = "引き分け!";
+
+            winTitleText.text = result;
+            winStatsText.text =
+                $"あなた: {player}   NPC: {npc}   手数: {gm.Moves}   時間: {gm.Elapsed:F1}秒";
             winPanel.SetActive(true);
         }
 
@@ -91,7 +125,7 @@ namespace MemoryGame
         {
             winPanel.SetActive(false);
             gm.StartNewGame();
-            scoreText.text = $"ペア: 0 / {gm.GetTotalPairs()}";
+            scoreText.text = $"あなた: 0   NPC: 0   / {gm.GetTotalPairs()}ペア";
         }
 
         private static Text MakeText(string name, Transform parent, string content, int size,

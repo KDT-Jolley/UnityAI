@@ -76,8 +76,8 @@ namespace MemoryGame
             known.Clear();
         }
 
-        // Remember revealed card
-        private void ObserveCard(Card card)
+        // Remember revealed card (NPC observes both its own and the player's reveals)
+        private void ObserveCard(Card card, GameManager.TurnOwner turn)
         {
             if (card == null)
                 return;
