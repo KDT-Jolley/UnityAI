@@ -111,8 +111,8 @@ namespace MemoryGame
             int npc = gm.GetNpcPairs();
 
             string result;
-            if (player > npc) result = "あなたの勝ち!";
-            else if (npc > player) result = "NPC の勝ち!";
+            if (player > npc) result = "プレイヤー勝ち";
+            else if (npc > player) result = "NPCの勝ち";
             else result = "引き分け!";
 
             winTitleText.text = result;

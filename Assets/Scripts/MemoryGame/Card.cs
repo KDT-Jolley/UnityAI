@@ -126,10 +126,11 @@ namespace MemoryGame
             rect.localScale = Vector3.one;
         }
 
-        public void SetMatched()
+        // Matched cards are tinted by who took the pair: player = green, NPC = yellow.
+        public void SetMatched(Color ownerColor)
         {
             IsMatched = true;
-            frontImage.color = new Color(0.45f, 0.8f, 0.5f);
+            frontImage.color = ownerColor;
             var imgs = GetComponentsInChildren<Image>();
             foreach (var img in imgs) img.raycastTarget = false;
         }

@@ -70,6 +70,11 @@ namespace MemoryGame
             Instance = this;
             if ((rows * cols) % 2 != 0) cols += 1; // pairs need an even cell count
             totalPairs = (rows * cols) / 2;
+            // Build the canvas here (not only in StartNewGame) so HUD text created
+            // in other components' Awake runs is parented under a Canvas and
+            // actually renders on screen. EnsureCanvas is idempotent.
+            EnsureCanvas();
+            EnsureEventSystem();
         }
 
         public void StartNewGame()
@@ -235,8 +240,11 @@ namespace MemoryGame
 
             if (matched)
             {
-                a.SetMatched();
-                b.SetMatched();
+                Color ownerColor = (turn == TurnOwner.Player)
+                    ? new Color(0.35f, 0.8f, 0.4f)  // 玩家成功: 緑
+                    : new Color(0.95f, 0.8f, 0.25f); // NPC成功: 黄
+                a.SetMatched(ownerColor);
+                b.SetMatched(ownerColor);
                 matchedPairs++;
                 if (turn == TurnOwner.Player) playerPairs++; else npcPairs++;
                 OnMatch?.Invoke(a.SymbolId, b.SymbolId);
