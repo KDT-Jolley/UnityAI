@@ -36,10 +36,15 @@ namespace MemoryGame
 
         [Header("Game Settings")]
         public int rows = 4;
-        public int cols = 4;
+        public int cols = 7; // 4x7 = 28 cards = 14 pairs (A,2..10,J,Q,K + JOKER)
         public float cardFlipSpeed = 0.3f;
         public float matchDelay = 1.0f;
         public float mismatchDelay = 1.5f;
+
+        [Header("Deal Animation")]
+        public bool dealAnimation = true;   // ゲーム開始時にカードを配るアニメーション
+        public float dealStagger = 0.06f;   // 1枚ずつの配り間隔
+        public float dealDuration = 0.45f;  // 1枚の移動時間
 
         public enum TurnOwner { Player, Npc }
 
@@ -180,9 +185,16 @@ namespace MemoryGame
                         0f
                     );
 
-                    var card = Card.Create(pos, cardSize, symbols[index]);
+                    var card = Card.Create(pos, cardSize, symbols[index], symbols[index] % 4);
                     card.OnClicked += OnCardClicked;
                     allCards.Add(card);
+
+                    // 配りアニメーション: デッキから1枚ずつ順に指定位置へ移動
+                    if (dealAnimation)
+                        card.DealTo(pos, index * dealStagger, dealDuration);
+                    else
+                        card.PlaceImmediately(pos);
+
                     index++;
                 }
             }
@@ -191,6 +203,7 @@ namespace MemoryGame
         private void OnCardClicked(Card card)
         {
             if (gameCompleted || inputLocked) return;
+            if (allCards.Exists(c => c != null && c.IsDealing)) return; // 配り中はクリック無効
             if (CurrentTurn != TurnOwner.Player) return; // NPC's turn: block clicks
             if (card.IsMatched || card.IsFaceUp) return;
             if (faceUpCards.Count >= 2) return;

@@ -34,24 +34,24 @@ namespace MemoryGame
             var canvas = gm.CanvasRoot;
 
             MakeText("Title", canvas, "神経衰弱", 40,
-                new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -40),
+                new Vector2(0, 1), new Vector2(0, 1), new Vector2(380, -40),
                 TextAnchor.UpperLeft, new Vector2(500, 56));
 
             scoreText = MakeText("Score", canvas,
                 $"あなた: 0   NPC: 0   / {gm.GetTotalPairs()}ペア", 34,
-                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -40),
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-380, -40),
                 TextAnchor.UpperRight, new Vector2(600, 48));
 
             statsText = MakeText("Stats", canvas, "手数: 0   時間: 0.0秒", 24,
-                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -92),
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-380, -90),
                 TextAnchor.UpperRight, new Vector2(500, 34));
 
             turnText = MakeText("Turn", canvas, "あなたのターン", 30,
-                new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -100),
+                new Vector2(0, 1), new Vector2(0, 1), new Vector2(380, -100),
                 TextAnchor.UpperLeft, new Vector2(500, 42));
 
             MakeButton("RestartButton", canvas, "やり直し",
-                new Vector2(0, 0), new Vector2(40, 40), new Vector2(200, 56), OnRestart);
+                new Vector2(0, 0), new Vector2(160, 40), new Vector2(200, 56), OnRestart);
 
             BuildWinPanel(canvas);
         }
